@@ -997,7 +997,7 @@ function render() {
   }
   // player ship (bigger on the cover shot)
   const [sx2, sy2] = toScreen(cam, S.ship.x, S.ship.y);
-  drawShip(sx2, sy2, S.ship.heading, cam.zoom * (SHOT === '1' ? 1.9 : 1.12), {});
+  drawShip(sx2, sy2, S.ship.heading, cam.zoom * (SHOT === '1' ? 4.1 : 1.12), {});
   // cannonballs + particles + floaters
   for (const b of S.balls) {
     const [x, y] = toScreen(cam, b.x, b.y);
@@ -1042,7 +1042,7 @@ function setupShot() {
   if (SHOT === '1') {
     // cover: big ship foreground, volcano + jungle port + ice island, storm right
     S.mode = 'sail'; S.dayFloat = 5.34; S.gold = 1240; S.quest = 1;
-    S.ship = { x: 1420, y: 1240, vx: 120, vy: -40, heading: -0.42, hull: 100, maxHull: 100 };
+    S.ship = { x: 1505, y: 1290, vx: 120, vy: -40, heading: -0.42, hull: 100, maxHull: 100 };
     S.cargo = [0, 2, 4, 0, 1, 0];
     for (let i = 0; i < 26; i++) {
       S.particles.push({ x: S.ship.x - 40 - i * 13, y: S.ship.y + 16 + Math.sin(i) * 7, vx: 0, vy: 0, t: i / 40, life: 1.4, color: 'rgba(255,255,255,0.55)', r: 2.2 + i * 0.16 });
