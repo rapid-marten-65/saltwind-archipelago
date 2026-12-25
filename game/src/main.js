@@ -897,44 +897,126 @@ function drawChart() {
   ctx.fillStyle = 'rgba(6,26,38,0.55)'; ctx.fillRect(0, 0, W, H);
   const pw = Math.min(1060, W - 40), ph = Math.min(720, H - 40);
   const px = W / 2 - pw / 2, py = H / 2 - ph / 2;
-  // parchment
   ctx.fillStyle = '#f2e3bc';
   ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 18); ctx.fill();
   ctx.strokeStyle = '#b5854d'; ctx.lineWidth = 3; ctx.stroke();
   const mx = px + 36, my = py + 64, mw = pw - 72, mh = ph - 110;
-  ctx.fillStyle = '#bfe0da'; ctx.fillRect(mx, my, mw, mh);
+  const sea = ctx.createLinearGradient(mx, my, mx + mw, my + mh);
+  sea.addColorStop(0, '#cfe8dd'); sea.addColorStop(1, '#9fc9c4');
+  ctx.fillStyle = sea; ctx.fillRect(mx, my, mw, mh);
+  ctx.strokeStyle = 'rgba(90,130,130,0.25)'; ctx.lineWidth = 1;
+  for (let gx = 1; gx < 8; gx++) { ctx.beginPath(); ctx.moveTo(mx + mw * gx / 8, my); ctx.lineTo(mx + mw * gx / 8, my + mh); ctx.stroke(); }
+  for (let gy = 1; gy < 6; gy++) { ctx.beginPath(); ctx.moveTo(mx, my + mh * gy / 6); ctx.lineTo(mx + mw, my + mh * gy / 6); ctx.stroke(); }
   const sx = mw / WORLD.w, sy = mh / WORLD.h;
   const storm = stormX(S.dayFloat);
-  ctx.fillStyle = 'rgba(52,36,96,0.75)';
-  ctx.fillRect(mx + storm * sx, my, mw - storm * sx, mh);
-  ctx.fillStyle = '#3a2a4a'; ctx.font = '700 19px Georgia, serif'; ctx.textAlign = 'center';
-  if (storm * sx < mw - 70) ctx.fillText('THE STORM', mx + storm * sx + (mw - storm * sx) / 2, my + mh / 2);
+  const stormPx = mx + storm * sx;
+  // jagged storm wall swallowing the east
+  const sg = ctx.createLinearGradient(stormPx, my, mx + mw, my);
+  sg.addColorStop(0, 'rgba(74,52,128,0.88)'); sg.addColorStop(1, 'rgba(30,20,64,0.96)');
+  ctx.fillStyle = sg;
+  ctx.beginPath();
+  ctx.moveTo(mx + mw, my);
+  for (let y = my; y <= my + mh; y += 18) {
+    const jag = Math.sin(y * 0.11) * 22 + Math.sin(y * 0.031 + 2) * 30;
+    ctx.lineTo(stormPx + jag, y);
+  }
+  ctx.lineTo(mx + mw, my + mh);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(210,190,255,0.75)'; ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  for (let y = my; y <= my + mh; y += 18) {
+    const jag = Math.sin(y * 0.11) * 22 + Math.sin(y * 0.031 + 2) * 30;
+    if (y === my) ctx.moveTo(stormPx + jag, y); else ctx.lineTo(stormPx + jag, y);
+  }
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(mx + mw - 34, my + mh / 2); ctx.rotate(Math.PI / 2);
+  ctx.fillStyle = 'rgba(235,225,255,0.95)'; ctx.font = '700 21px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('T H E   S T O R M', 0, 0);
+  ctx.restore();
+  const labelOff = {
+    'Emberpeak': [0, 1], 'Verdant Quay': [0, 1], 'Frostveil': [0, -1],
+    'Saffron Dunes': [0, -1], 'Crystal Lantern': [0, 1], 'Rumrunner Cay': [0, 1],
+    'Saltpan Atoll': [0, 1], 'Glacier Teeth': [0, 1], 'Silkstrand': [0, -1],
+    'Cinder Shoals': [-1, 1], 'Pale Beacon': [0, -1], 'Turtleback Isle': [0, -1],
+  };
   ISLANDS.forEach((isl, i) => {
-    const x = mx + isl.x * sx, y = my + isl.y * sy, r = isl.r * sx * 0.6;
+    const x = mx + isl.x * sx, y = my + isl.y * sy, r = Math.max(13, isl.r * sx * 0.62);
     const known = SHOT || S.discovered[i];
-    ctx.fillStyle = known ? BIOME[isl.biome].land : 'rgba(90,110,110,0.5)';
-    ctx.beginPath(); ctx.arc(x, y, Math.max(7, r), 0, 7); ctx.fill();
-    if (isl.port >= 0) { ctx.fillStyle = '#c24e5e'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill(); }
-    ctx.fillStyle = '#4a3a20'; ctx.font = '700 15px Georgia, serif';
-    ctx.fillText(known ? isl.name : '?', x, y + Math.max(7, r) + 17);
+    const seed = i * 2.399;
+    // irregular coastline: sand rim + land blob
+    for (const [rr, col] of [[r * 1.18, '#e8d49a'], [r, known ? BIOME[isl.biome].land : 'rgba(90,110,110,0.55)']]) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.42) {
+        const wob = 1 + 0.22 * Math.sin(a * 3 + seed) + 0.13 * Math.sin(a * 5 + seed * 2);
+        const vx = x + Math.cos(a) * rr * wob, vy = y + Math.sin(a) * rr * 0.78 * wob;
+        if (a === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+    if (known) {
+      ctx.save(); ctx.translate(x, y);
+      if (isl.biome === 'volcano') {
+        ctx.fillStyle = '#5a4038';
+        ctx.beginPath(); ctx.moveTo(-r * 0.55, r * 0.4); ctx.lineTo(0, -r * 0.72); ctx.lineTo(r * 0.55, r * 0.4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ff8a3c';
+        ctx.beginPath(); ctx.ellipse(0, -r * 0.66, r * 0.17, r * 0.08, 0, 0, 7); ctx.fill();
+      } else if (isl.biome === 'jungle') {
+        ctx.fillStyle = '#1f6b3a';
+        for (const [tx, ty, tr] of [[-0.35, 0.1, 0.34], [0.05, -0.28, 0.42], [0.4, 0.18, 0.3]]) {
+          ctx.beginPath(); ctx.arc(tx * r, ty * r, tr * r, 0, 7); ctx.fill();
+        }
+      } else if (isl.biome === 'ice') {
+        ctx.fillStyle = '#eaf6ff';
+        for (const [tx, th] of [[-0.4, 0.55], [0, 0.85], [0.4, 0.6]]) {
+          ctx.beginPath(); ctx.moveTo(tx * r - r * 0.22, r * 0.42); ctx.lineTo(tx * r, -th * r); ctx.lineTo(tx * r + r * 0.22, r * 0.42); ctx.closePath(); ctx.fill();
+        }
+      } else if (isl.biome === 'desert') {
+        ctx.strokeStyle = '#b5854d'; ctx.lineWidth = 2.4;
+        for (const dy of [-0.25, 0.05, 0.35]) {
+          ctx.beginPath(); ctx.arc(0, dy * r + r * 0.5, r * 0.55, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = '#7fd8e8';
+        ctx.beginPath(); ctx.moveTo(0, -r * 0.85); ctx.lineTo(r * 0.3, 0); ctx.lineTo(0, r * 0.55); ctx.lineTo(-r * 0.3, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff3c4';
+        ctx.beginPath(); ctx.arc(0, -r * 0.1, r * 0.16, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (isl.port >= 0) {
+      ctx.fillStyle = '#c24e5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(x + r * 0.72, y + r * 0.55, 5, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    const off = labelOff[isl.name] || [0, 1];
+    ctx.font = '700 15px Georgia, serif'; ctx.textAlign = 'center';
+    const lx = x + off[0] * r * 0.9, ly = y + off[1] * (r + 16) + (off[1] < 0 ? 4 : 0);
+    ctx.strokeStyle = 'rgba(242,227,188,0.9)'; ctx.lineWidth = 3.5;
+    ctx.strokeText(known ? isl.name : '?', lx, ly);
+    ctx.fillStyle = '#4a3a20';
+    ctx.fillText(known ? isl.name : '?', lx, ly);
   });
   // reef + ship + route
-  ctx.fillStyle = '#e8b64c';
-  ctx.beginPath(); ctx.arc(mx + REEF.x * sx, my + REEF.y * sy, 8, 0, 7); ctx.fill();
-  ctx.fillStyle = '#4a3a20'; ctx.font = '700 15px Georgia, serif';
-  ctx.fillText(REEF.name, mx + REEF.x * sx + 20, my + REEF.y * sy + 26);
+  ctx.fillStyle = '#e8b64c'; ctx.strokeStyle = '#8a6420'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(mx + REEF.x * sx, my + REEF.y * sy, 9, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.font = '700 15px Georgia, serif'; ctx.textAlign = 'left';
+  ctx.strokeStyle = 'rgba(242,227,188,0.9)'; ctx.lineWidth = 3.5;
+  ctx.strokeText(REEF.name, mx + REEF.x * sx + 15, my + REEF.y * sy + 5);
+  ctx.fillStyle = '#4a3a20';
+  ctx.fillText(REEF.name, mx + REEF.x * sx + 15, my + REEF.y * sy + 5);
   const q = QUESTS[S.quest];
   const target = S.hasMap ? REEF : q ? ISLANDS[PORTS[q.to].island] : null;
   if (target) {
-    ctx.strokeStyle = 'rgba(194,78,94,0.85)'; ctx.lineWidth = 2.6; ctx.setLineDash([8, 7]);
+    ctx.strokeStyle = 'rgba(194,78,94,0.9)'; ctx.lineWidth = 2.8; ctx.setLineDash([8, 7]);
     ctx.beginPath();
     ctx.moveTo(mx + S.ship.x * sx, my + S.ship.y * sy);
     ctx.lineTo(mx + target.x * sx, my + target.y * sy);
     ctx.stroke(); ctx.setLineDash([]);
   }
-  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#c24e5e'; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.arc(mx + S.ship.x * sx, my + S.ship.y * sy, 6, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#4a3a20'; ctx.font = '700 30px Georgia, serif';
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#c24e5e'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(mx + S.ship.x * sx, my + S.ship.y * sy, 7, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4a3a20'; ctx.font = '700 30px Georgia, serif'; ctx.textAlign = 'center';
   ctx.fillText(`Saltwind Archipelago — Day ${Math.min(12, Math.floor(S.dayFloat))} of 12`, W / 2, py + 42);
   ctx.font = '600 16px Georgia, serif';
   ctx.fillText('Red dots are ports · gold is the Crown Reef · M to close', W / 2, py + ph - 18);
